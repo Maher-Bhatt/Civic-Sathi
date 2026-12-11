@@ -616,6 +616,7 @@ export async function getNearbyComplaints(location?: LocationInfo): Promise<Near
     const lng = Number(location?.lng ?? 73.1812);
     return (Array.isArray(list) ? list : [])
       .map((raw: any) => normalizeComplaint(raw))
+      .filter((complaint): complaint is Complaint => complaint !== null)
       .filter((complaint) => complaint.location.lat !== 0 && complaint.location.lng !== 0)
       .map((complaint) => {
         const dist = haversineMeters(lat, lng, complaint.location.lat, complaint.location.lng);

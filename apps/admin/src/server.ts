@@ -48,8 +48,18 @@ export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       const handler = await getServerEntry();
-      const response = await handler.fetch(request, env, ctx);
-      return await normalizeCatastrophicSsrResponse(response);
+      const response = await normalizeCatastrophicSsrResponse(await handler.fetch(request, env, ctx));
+      if (
+        (request.method === "GET" || request.method === "HEAD") &&
+        response.status === 200 &&
+        !response.headers.has("cache-control") &&
+        (response.headers.get("content-type") ?? "").includes("text/html")
+      ) {
+        const headers = new Headers(response.headers);
+        headers.set("cache-control", "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400");
+        return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+      }
+      return response;
     } catch (error) {
       console.error(error);
       return new Response(renderErrorPage(), {
