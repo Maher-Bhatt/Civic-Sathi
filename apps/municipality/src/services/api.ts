@@ -1517,10 +1517,22 @@ export function subscribeToLiveStream(
   if (typeof window === "undefined" || !window.EventSource) {
     return () => {};
   }
+  let closed = false;
   const url = `${API_BASE_URL}/api/v1/integrations/stream`;
   const es = new EventSource(url);
 
+  const cleanup = () => {
+    if (closed) return;
+    closed = true;
+    es.onmessage = null;
+    es.onerror = null;
+    es.close();
+    window.removeEventListener("pagehide", cleanup);
+    window.removeEventListener("beforeunload", cleanup);
+  };
+
   es.onmessage = (e) => {
+    if (closed) return;
     try {
       const parsed = JSON.parse(e.data);
       onEvent(parsed);
@@ -1530,12 +1542,18 @@ export function subscribeToLiveStream(
   };
 
   es.onerror = (err) => {
+    if (closed) return;
+    if (es.readyState === EventSource.CLOSED) {
+      cleanup();
+      return;
+    }
     if (onError) onError(err);
   };
 
-  return () => {
-    es.close();
-  };
+  window.addEventListener("pagehide", cleanup);
+  window.addEventListener("beforeunload", cleanup);
+
+  return cleanup;
 }
 
 // -------------------------------------------------------------------------
